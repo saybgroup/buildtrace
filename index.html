@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>BuildTrace</title>
+<script>
+// ── These two lines are filled in for your project. Both are in your Supabase project: press Connect at the top. ──
+var SUPABASE_URL = "https://glnelenuecjldguzopaz.supabase.co";          // looks like https://abcdefgh.supabase.co
+var SUPABASE_KEY = "sb_publishable_YH0aQvmoZGYUxFr8SpLJsw_qEmpgmRS";      // looks like sb_publishable_...   Never the secret key.
+</script>
+<style>
+:root{--bg:#07090d;--card:#10151f;--line:#26324a;--text:#e8eef8;--mid:#9aa7bd;--accent:#f5a623;--in:#0a0e16;--ok:#2dd4bf;--bad:#f87171}
+html.light{--bg:#eef1f6;--card:#fff;--line:#d3dae6;--text:#141b28;--mid:#55637a;--accent:#d97f00;--in:#f6f8fb;--ok:#0b8a74;--bad:#c62828}
+*{box-sizing:border-box}body{margin:0}
+.gate{min-height:100vh;background:var(--bg);color:var(--text);font:14px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;display:flex;flex-direction:column;align-items:center;padding:7vh 16px 40px}
+.gate .logo{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:800;margin-bottom:22px}.gate .logo b{display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:var(--accent);color:#07090d}
+.gate .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;width:100%;max-width:400px}.gate .wide{max-width:1040px}
+.gate h1{font-size:20px;margin:0 0 6px}.gate p{margin:0 0 14px;color:var(--mid)}.gate label{display:block;font-weight:600;font-size:13px;margin-bottom:12px}
+.gate input{display:block;width:100%;margin-top:4px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--in);color:var(--text);font:inherit}.gate input:focus,.gate button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.gate button{font:inherit;font-weight:700;border-radius:8px;padding:10px 16px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer}.gate button.go{background:var(--accent);border-color:var(--accent);color:#07090d}.gate button.full{width:100%}.gate button:disabled{opacity:.5;cursor:default}.gate button.small{padding:5px 10px;font-size:12.5px}.gate button.link{border:0;padding:0;color:var(--accent)}
+.gate .msg{padding:10px 12px;border-radius:8px;border:1px solid var(--bad);margin:0 0 12px}.gate .msg.ok{border-color:var(--ok)}
+.gate .foot{margin-top:16px;font-size:13px;color:var(--mid)}.gate .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.gate .row label{flex:1 1 170px;margin:0}
+.gate table{width:100%;border-collapse:collapse;margin-top:8px}.gate th,.gate td{text-align:left;padding:10px 8px;border-top:1px solid var(--line);vertical-align:top}.gate th{font-size:12.5px;color:var(--mid);border:0}.gate .scroll{overflow-x:auto}.gate .dim{color:var(--mid);font-size:12.5px}.gate .acts{display:flex;gap:6px;flex-wrap:wrap}
+.gate pre{white-space:pre-wrap;background:var(--in);border:1px solid var(--line);border-radius:8px;padding:12px;font:inherit;margin:0 0 10px;overflow-wrap:anywhere}.gate .sec{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}.gate .bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}.gate .bar h1{flex:1;margin:0}
+@media(max-width:700px){.gate thead{display:none}.gate tr{display:block;border-top:1px solid var(--line);padding:12px 0}.gate td{display:block;border:0;padding:2px 0}.gate td[data-l]:before{content:attr(data-l) ': ';color:var(--mid)}.gate .acts{margin-top:8px}}
+#bt-new{position:fixed;right:16px;bottom:16px;z-index:999;font:600 13px -apple-system,'Segoe UI',sans-serif;padding:10px 16px;border-radius:9px;border:0;background:#f5a623;color:#07090d;cursor:pointer;box-shadow:0 6px 20px #0006}
+</style>
+</head>
+<body><div id="root"></div>
+<noscript>BuildTrace needs JavaScript. Turn it on in your browser and open this page again.</noscript>
+<script>
+(function () {
+"use strict";
+var OFFLINE_DAYS = 3, DAY = 864e5;
+var S_KEY = "buildtrace_session_v1", G_KEY = "buildtrace_gate_v1", ME_KEY = "buildtrace_me_v1";
+var url = String(SUPABASE_URL).trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, ""), key = String(SUPABASE_KEY).trim(), root = document.getElementById("root"), running = null;
+try { if (localStorage.getItem("buildtrace_theme") === "light") document.documentElement.className = "light"; } catch (e) {}
+function rd(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
+function wr(k, v) { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch (e) {} }
+function h(tag, at) {              // text is always added as text, never as markup
+  var el = document.createElement(tag), i; at = at || {};
+  Object.keys(at).forEach(function (k) { if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), at[k]); else if (k === "class") el.className = at[k]; else if (at[k] === true) el.setAttribute(k, ""); else if (at[k] !== false && at[k] != null) el.setAttribute(k, at[k]); });
+  for (i = 2; i < arguments.length; i++) [].concat(arguments[i]).forEach(function (c) { if (c != null && c !== false) el.appendChild(typeof c === "object" ? c : document.createTextNode(c)); });
+  return el;
+}
+function show(wide) { var card = h("div", {class:"card" + (wide ? " wide" : "")}); for (var i = 1; i < arguments.length; i++) [].concat(arguments[i]).forEach(function (c) { if (c) card.appendChild(c); }); root.replaceChildren(h("main", {class:"gate"}, h("div", {class:"logo"}, h("b", {}, "B"), "BuildTrace"), card)); var f = card.querySelector("input:not([readonly])"); if (f && !wide) f.focus(); return card; }
+function msg(t, ok) { return t ? h("div", {class:"msg" + (ok ? " ok" : ""), role:"alert"}, t) : null; }
+function day(iso) { return new Date(iso).toLocaleDateString("en-GB", {day:"numeric", month:"short", year:"numeric"}); }
+
+// ── talking to Supabase ──
+async function api(path, opt) {
+  var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, (opt && opt.ms) || 20000), r, b;
+  try { r = await fetch(url + path, {method:(opt && opt.method) || "POST", headers:Object.assign({apikey:key}, opt && opt.token ? {authorization:"Bearer " + opt.token} : {}, {"content-type":(opt && opt.type) || "application/json"}), body:opt && opt.method === "GET" ? undefined : opt && opt.raw ? opt.raw : JSON.stringify((opt && opt.body) || {}), signal:ctl.signal}); b = await r.text(); }
+  catch (e) { var o = new Error("No internet connection, or the service is not answering."); o.offline = true; throw o; } finally { clearTimeout(t); }
+  if (r.ok && opt && opt.text) return b;
+  var j = null; try { j = b ? JSON.parse(b) : null; } catch (e) {}
+  if (r.ok) return j;
+  var x = new Error((j && (j.msg || j.message)) || "The service refused that (" + r.status + ")."); x.status = r.status; x.code = (j && (j.error_code || j.code)) || "";
+  if (r.status >= 500 && !/signup/.test(path)) { x.offline = true; x.message = "The service is not answering. It may be paused. Try again in a few minutes."; }
+  throw x;
+}
+function keep(s) {
+  var p = {}; try { p = JSON.parse(atob(s.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch (e) {}
+  var v = {access_token:s.access_token, refresh_token:s.refresh_token, expires_at:s.expires_at || Math.floor(Date.now() / 1000) + (s.expires_in || 3600), id:(s.user && s.user.id) || p.sub, email:(s.user && s.user.email) || p.email || ""};
+  wr(S_KEY, v); return v;
+}
+async function token() {
+  var s = rd(S_KEY); if (!s) { var e0 = new Error("Please sign in."); e0.auth = true; throw e0; }
+  if (s.expires_at - 60 > Date.now() / 1000) return s.access_token;
+  var renew = async function () {
+    var n = rd(S_KEY); if (n && n.expires_at - 60 > Date.now() / 1000) return n.access_token;
+    try { return keep(await api("/auth/v1/token?grant_type=refresh_token", {body:{refresh_token:(n || s).refresh_token}})).access_token; }
+    catch (e) { if (!e.offline && e.status !== 429) { wr(S_KEY, null); e.auth = true; } throw e; }
+  };
+  return navigator.locks ? navigator.locks.request("bt-refresh", renew) : renew();
+}
+async function rpc(fn, args) { return api("/rest/v1/rpc/" + fn, {body:args, token:await token()}); }
+
+// ── the app kept for offline use ──
+function box(mode, fn) { return new Promise(function (ok, no) { var q = indexedDB.open("buildtrace_gate", 1); q.onupgradeneeded = function () { q.result.createObjectStore("kv"); }; q.onerror = function () { no(q.error); }; q.onsuccess = function () { var d = q.result, t = d.transaction("kv", mode), r = fn(t.objectStore("kv")); t.oncomplete = function () { d.close(); ok(r && r.result); }; t.onerror = t.onabort = function () { d.close(); no(t.error); }; }; }); }
+function getApp() { return box("readonly", function (s) { return s.get("app"); }).catch(function () { return null; }); }
+function putApp(v) { return box("readwrite", function (s) { s.put(v, "app"); }).catch(function () {}); }
+
+// ── is this person allowed in now? ──
+async function access() {
+  var a = await rpc("bt_access"), s = rd(S_KEY), now = Date.now();
+  a.endsAt = a.ends_at ? Date.parse(a.ends_at) : null; a.skew = Date.parse(a.now) - now;
+  wr(G_KEY, {id:s.id, a:a, at:now, seen:now}); return a;
+}
+// Without internet the last answer counts for a few days, and turning the clock back ends it
+function remembered() {
+  var g = rd(G_KEY), s = rd(S_KEY), now = Date.now();
+  if (!g || !s || g.id !== s.id || !g.a.ok) return null;
+  if (now < g.seen - 3e5 || now - g.at > OFFLINE_DAYS * DAY || (g.a.endsAt && now + g.a.skew > g.a.endsAt)) return null;
+  g.seen = Math.max(g.seen, now); wr(G_KEY, g); return g.a;
+}
+function locked(a) {
+  var who = a.contact || "the owner";
+  show(false, h("h1", {}, a.stopped ? "Your access is switched off" : "Your test period has ended"),
+    h("p", {}, (a.stopped ? "" : "Thank you for testing BuildTrace. ") + "Your projects are safe and nothing has been deleted. To continue, contact " + who + (a.contact_email && a.contact_email !== who ? " (" + a.contact_email + ")" : "") + "."),
+    h("button", {class:"go full", onclick:start}, "Check again"), h("div", {class:"foot"}, "Signed in as " + (a.email || ""), " · ", h("button", {class:"link", onclick:out}, "Use another account")));
+}
+function out() { wr(S_KEY, null); wr(G_KEY, null); signIn(); }
+function wait(t) { show(false, h("p", {style:"margin:0;text-align:center"}, t)); }
+
+// ── signing in ──
+function form(title, intro, fields, label, go, foot, first) {
+  var m = h("div"), b = h("button", {class:"go full"}, label), ins = {};
+  var f = h("form", {onsubmit:async function (e) { e.preventDefault(); b.disabled = true; m.replaceChildren(); var v = {}; Object.keys(ins).forEach(function (k) { v[k] = ins[k].value; });
+    try { await go(v); } catch (x) { m.replaceChildren(msg(x.message)); } b.disabled = false; }}, fields.map(function (x) { ins[x[0]] = h("input", Object.assign({name:x[0], required:true}, x[2])); return h("label", {}, x[1], ins[x[0]]); }), m, b);
+  show(false, h("h1", {}, title), intro && h("p", {}, intro), f, foot); if (first) m.replaceChildren(msg(first.t, first.ok));
+}
+function signIn(first, email) {
+  form("Sign in", null, [["email", "Email", {type:"email", autocomplete:"username", value:email || ""}], ["password", "Password", {type:"password", autocomplete:"current-password"}]], "Sign in", async function (v) {
+    var s; try { s = await api("/auth/v1/token?grant_type=password", {body:{email:v.email.trim().toLowerCase(), password:v.password}}); }
+    catch (e) { throw e.code === "invalid_credentials" ? new Error("That email and password do not match.") : e; }
+    keep(s); await start();
+  }, h("div", {class:"foot"}, "First time here? ", h("button", {class:"link", onclick:function () { firstTime({}); }}, "Use your code"), h("br"), "Forgotten your password? Ask the person who invited you for a new one."), first);
+}
+function firstTime(p) {
+  form("Create your account", "Use the email address and the code you were given.", [["name", "Your full name", {autocomplete:"name"}], ["email", "Email", {type:"email", autocomplete:"username", value:p.email || ""}], ["code", "Code", {autocomplete:"off", value:p.code || "", placeholder:"XXXX-XXXX-XXXX"}], ["password", "Choose a password (at least 8 characters)", {type:"password", autocomplete:"new-password", minlength:8}]], "Create account and start", async function (v) {
+    var email = v.email.trim().toLowerCase(), c = await api("/rest/v1/rpc/bt_check_code", {body:{p_email:email, p_code:v.code}});
+    if (c === "used") return signIn({t:"This code has been used already. Sign in with your password."}, email);
+    if (c !== "ok") throw new Error("This email address and code do not match. Check both, or ask the person who invited you.");
+    var s; try { s = await api("/auth/v1/signup", {body:{email:email, password:v.password, data:{full_name:v.name.trim(), code:v.code}}}); }
+    catch (e) { throw e.code === "weak_password" ? new Error("Choose a stronger password.") : e.code === "user_already_exists" ? new Error("There is already an account with this email. Sign in instead.") : e; }
+    if (!s.access_token) throw new Error("The account was made, but Supabase is waiting for an email confirmation. The owner needs to turn off “Confirm email” in Supabase, under Authentication, Sign In / Providers, Email.");
+    keep(s); await start();
+  }, h("div", {class:"foot"}, "Your days start when you create the account. Projects you make are stored online in the BuildTrace database, run by the person who invited you.", h("br"), h("button", {class:"link", onclick:function () { signIn(); }}, "I already have an account")));
+}
+
+// ── the owner's page ──
+async function owner(note) {
+  if (!note || !document.querySelector("[data-owner]")) wait("Opening your testers page…");
+  var d; try { d = await rpc("bt_testers_list"); } catch (e) { return show(false, msg(e.message), h("button", {class:"go full", onclick:start}, "Try again")); }
+  var here = location.origin + location.pathname, now = Date.parse(d.now), m = h("div"), busy = false;
+  var invite = function (t) { return "Hello " + t.name + ",\n\nYou are invited to test BuildTrace. It opens in your browser, with nothing to install.\n\n1. Open this link: " + here + "#email=" + encodeURIComponent(t.email) + "&code=" + t.code + "\n2. Enter your name, choose a password and press Create account.\n\nYour email: " + t.email + "\nYour code: " + t.code + "\n\nYou have " + t.days + " days from the day you create your account. After that, sign in at " + here; };
+  var say = function (title, text) { var b = h("button", {class:"go small", onclick:function () { (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { b.textContent = "✓ Copied"; }, function () { var r = document.createRange(); r.selectNodeContents(p); getSelection().removeAllRanges(); getSelection().addRange(r); b.textContent = "Press Ctrl+C to copy"; }); }}, "Copy message"), p = h("pre", {"data-message":true}, text); return h("div", {class:"sec"}, h("p", {style:"color:inherit;font-weight:700"}, title), p, b); };
+  var act = async function (fn, args, done) { if (busy) return; busy = true; m.replaceChildren(); try { var r = await rpc(fn, args); busy = false; await owner(done ? done(r) : {t:"Done."}); } catch (e) { busy = false; m.replaceChildren(msg(e.message)); } };
+  var rows = d.testers.filter(function (t) { return !t.owner; }).map(function (t) {
+    var end = t.ends_at ? Date.parse(t.ends_at) : 0, left = Math.ceil((end - now) / DAY), st = !t.started_at ? "Not started" : t.stopped ? "Stopped" : end <= now ? "Ended " + day(t.ends_at) : left + (left === 1 ? " day" : " days") + " left";
+    var days = t.days, a = [], col = !t.started_at ? "" : t.stopped || end <= now ? "color:var(--bad)" : "color:var(--ok)";
+    if (!t.started_at) a = [h("button", {class:"small", onclick:function () { owner({t:"Invitation for " + t.name, text:invite(t)}); }}, "Show invitation"), h("button", {class:"small", onclick:function () { act("bt_tester_remove", {p_email:t.email}, function () { return {t:t.name + " is off the list."}; }); }}, "Remove")];
+    else a = [h("button", {class:"small go", onclick:function () { act("bt_tester_extend", {p_email:t.email, p_days:days}, function () { return {t:t.name + " has " + days + " more days."}; }); }}, "Give " + days + " more days"),
+      t.stopped ? end > now && h("button", {class:"small", onclick:function () { act("bt_tester_stop", {p_email:t.email, p_stop:false}, function () { return {t:t.name + " can use BuildTrace again, until " + day(t.ends_at) + "."}; }); }}, "Let back in") : end > now && h("button", {class:"small", onclick:function () { act("bt_tester_stop", {p_email:t.email, p_stop:true}, function () { return {t:t.name + " is stopped. Their work is kept."}; }); }}, "Stop"),
+      h("button", {class:"small", onclick:function () { act("bt_tester_password", {p_email:t.email}, function (pw) { return {t:"New password for " + t.name, text:"Hello " + t.name + ",\n\nYour new BuildTrace password is: " + pw + "\n\nSign in at " + here + " and change it under your name on the Your Projects page."}; }); }}, "New password")];
+    return h("tr", {"data-tester":t.email}, h("td", {}, h("b", {}, t.name), h("div", {class:"dim"}, t.email)), h("td", {style:col + ";font-weight:700"}, st, t.started_at && !t.stopped && end > now ? h("div", {class:"dim", style:"font-weight:400"}, "until " + day(t.ends_at)) : null), h("td", {"data-l":"Last used"}, t.last_seen ? day(t.last_seen) : "—"), h("td", {"data-l":"Projects"}, String(t.projects)), h("td", {}, h("div", {class:"acts"}, a)));
+  });
+  var add = h("form", {class:"row", "data-add":true, onsubmit:function (e) { e.preventDefault(); var f = e.target.elements, n = f.name.value.trim(), em = f.email.value.trim().toLowerCase(), dy = parseInt(f.days.value, 10); act("bt_tester_add", {p_name:n, p_email:em, p_days:dy}, function (c) { return {t:n + " is on the list. Send them this message:", text:invite({name:n, email:em, code:c, days:dy})}; }); }},
+    h("label", {}, "Name", h("input", {name:"name", required:true})), h("label", {}, "Email", h("input", {name:"email", type:"email", required:true})), h("label", {style:"flex:0 0 90px"}, "Days", h("input", {name:"days", type:"number", min:1, max:3650, value:20, required:true})), h("button", {class:"go"}, "Add tester"));
+  var file = h("input", {type:"file", accept:".js", "data-app":true, style:"display:none", onchange:async function () {
+    var f = file.files[0]; file.value = ""; if (!f) return; m.replaceChildren(msg("Uploading the app…", true));
+    try {
+      var text = await f.text(); if (text.slice(0, 40).indexOf("BUILDTRACE-APP") < 0) throw new Error("That is not the BuildTrace app file. Choose buildtrace_app.js.");
+      var name = "app-" + Date.now() + ".js"; await api("/storage/v1/object/app/" + name, {raw:new Blob([text], {type:"text/javascript"}), type:"text/javascript", token:await token(), ms:600000});
+      var old = await rpc("bt_set_app", {p_file:name}); if (old) api("/storage/v1/object/app/" + old, {method:"DELETE", token:await token()}).catch(function () {});
+      await owner({t:"The app is in place. Testers get this version the next time they open the link."});
+    } catch (e) { m.replaceChildren(msg(e.message)); } }});
+  var c = show(true, h("div", {class:"bar", "data-owner":true}, h("h1", {}, "Testers"), h("button", {class:"small", onclick:function () { out(); }}, "Sign out"), h("button", {class:"go", disabled:!d.app_at, onclick:function () { history.replaceState(null, "", location.pathname); start(); }}, "Open BuildTrace")), m,
+    !d.app_at && msg("One step left: upload the app file, buildtrace_app.js, below. Until then testers cannot open BuildTrace."), add, note && note.text ? say(note.t, note.text) : null,
+    h("div", {class:"sec scroll"}, rows.length ? h("table", {}, h("thead", {}, h("tr", {}, ["Tester", "Access", "Last used", "Projects", ""].map(function (x) { return h("th", {}, x); }))), h("tbody", {}, rows)) : h("p", {style:"margin:0"}, "No testers yet. Add the first one above.")),
+    h("div", {class:"sec bar", style:"margin-bottom:0"}, h("div", {style:"flex:1"}, h("b", {}, "App file"), h("div", {class:"dim"}, d.app_at ? "Uploaded " + day(d.app_at) + ". Upload a newer buildtrace_app.js here to update it for everyone." : "Not uploaded yet.")), file, h("button", {class:d.app_at ? "" : "go", onclick:function () { file.click(); }}, "Upload app file")));
+  if (note && !note.text) m.replaceChildren(msg(note.t, true)); return c;
+}
+
+// ── opening the app, and watching the time while it is open ──
+async function open(a, fresh) {
+  var kept = await getApp(), name = a.app || (kept && kept.name);
+  if (!name) return show(false, h("h1", {}, "Not ready yet"), h("p", {}, "BuildTrace has not been put in place yet. Please try again later, or contact " + (a.contact || "the owner") + "."), h("button", {class:"go full", onclick:start}, "Try again"));
+  if (!kept || kept.name !== name) {
+    if (!fresh) return show(false, h("h1", {}, "No internet connection"), h("p", {}, "BuildTrace needs the internet the first time it opens on this computer."), h("button", {class:"go full", onclick:start}, "Try again"));
+    wait("Loading BuildTrace…");
+    kept = {name:name, text:await api("/storage/v1/object/app/" + name, {method:"GET", text:true, token:await token(), ms:300000})}; await putApp(kept);
+  }
+  window.__BT_GATE = {url:url, key:key, trial:a.trial, owner:a.owner, endsAt:a.endsAt, skew:a.skew || 0, contact:a.contact};
+  running = name; root.replaceChildren();
+  var el = document.createElement("script"), u = URL.createObjectURL(new Blob([kept.text], {type:"text/javascript"}));
+  el.src = u; el.onload = function () { URL.revokeObjectURL(u); }; el.onerror = function () { running = null; show(false, msg("BuildTrace could not start. Reload the page.")); }; document.body.appendChild(el);
+  setInterval(watch, 3e5); window.addEventListener("online", watch); window.addEventListener("bt-gate-check", watch); document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") watch(); });
+  if (a.endsAt) (function tick() { var ms = a0().endsAt - Date.now() - (a0().skew || 0); if (ms <= 0) watch(); setTimeout(tick, Math.min(Math.max(ms + 500, 5000), 36e5)); })();
+}
+function a0() { return window.__BT_GATE; }
+var watching = false;
+async function watch() {
+  if (watching) return; watching = true;
+  try {
+    var a; try { a = await access(); } catch (e) { if (e.auth) { watching = false; return; } a = remembered() || {ok:false}; }      // a lost session is handled inside the app
+    if (!a.ok) { window.dispatchEvent(new Event("pagehide")); setTimeout(function () { location.reload(); }, 1500); return; }         // let the app store its work, then lock
+    Object.assign(a0(), {trial:a.trial, endsAt:a.endsAt, skew:a.skew});
+    if (a.app && a.app !== running && !document.getElementById("bt-new")) document.body.appendChild(h("button", {id:"bt-new", onclick:function () { location.reload(); }}, "A new version of BuildTrace is ready. Reload"));
+  } catch (e) {}
+  watching = false;
+}
+async function start() {
+  if (!/^https?:\/\/[\w.:-]+$/.test(url) || /PASTE/.test(key)) return show(false, h("h1", {}, "Almost there"), h("p", {}, "Open index.html in Notepad and fill in the two Supabase lines near the top, then upload it again."));
+  if (/^sb_secret_/.test(key)) return show(false, h("h1", {}, "Wrong key"), h("p", {}, "index.html contains the SECRET key. Take it off the internet now, make a new secret key in Supabase, and use the publishable key here."));
+  var p = new URLSearchParams(location.hash.replace(/^#/, ""));
+  if (p.get("code")) { history.replaceState(null, "", location.pathname); return firstTime({email:p.get("email") || "", code:p.get("code")}); }
+  if (!rd(S_KEY)) return signIn();
+  wait("One moment…");
+  var a; try { a = await access(); }
+  catch (e) {
+    if (e.auth || e.status === 401) { wr(S_KEY, null); return signIn({t:"Please sign in again."}, (rd(ME_KEY) || {}).email); }
+    if (e.status === 404) return show(false, msg("The BuildTrace database is not there yet. Run buildtrace_database.sql in Supabase."));
+    a = remembered(); if (a) return open(a, false);
+    return show(false, h("h1", {}, "Cannot check your access"), h("p", {}, e.message + " BuildTrace can be used without internet for " + OFFLINE_DAYS + " days at a time, then it needs to connect once."), h("button", {class:"go full", onclick:start}, "Try again"));
+  }
+  if (!a.ok) return locked(a);
+  if (a.owner && (location.hash === "#testers" || !a.app)) return owner();
+  try { await open(a, true); } catch (e) { show(false, msg(e.message), h("button", {class:"go full", onclick:start}, "Try again")); }
+}
+if ("serviceWorker" in navigator && location.protocol === "https:" || /^localhost$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(function () {});
+start();
+})();
+</script>
+</body>
+</html>
